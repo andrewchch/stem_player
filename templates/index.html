@@ -208,6 +208,8 @@
       // Track current playback state: 'stopped' | 'playing' | 'paused'
       let playState = "stopped";
       let summaryInterval = null;
+      let loadedFolder = null;
+      let loadId = 0;
 
       function formatTime(seconds) {
         if (!isFinite(seconds) || seconds < 0) seconds = 0;
@@ -305,6 +307,36 @@
         });
       }
 
+      function mixStorageKey(folder) {
+        return `stem-player-mix:${folder}`;
+      }
+
+      function readMixState(folder) {
+        try {
+          const settings = JSON.parse(localStorage.getItem(mixStorageKey(folder)));
+          return settings && typeof settings === "object" ? settings : {};
+        } catch {
+          return {};
+        }
+      }
+
+      function saveMixState() {
+        if (loadedFolder === null || players.length === 0) return;
+        const settings = Object.fromEntries(players.map((player) => [
+          player.name,
+          {
+            volume: Number(player.volume.value),
+            mute: player.mute.classList.contains("active"),
+            solo: player.solo.classList.contains("active"),
+          },
+        ]));
+        try {
+          localStorage.setItem(mixStorageKey(loadedFolder), JSON.stringify(settings));
+        } catch {
+          // Playback remains available when browser storage is unavailable.
+        }
+      }
+
       async function loadFolders() {
         const response = await fetch("/api/folders");
         const folders = await response.json();
@@ -320,6 +352,9 @@
       async function loadStems() {
         const folder = folderSelect.value;
         const url = folder ? `/api/stems?folder=${encodeURIComponent(folder)}` : "/api/stems";
+        const currentLoad = ++loadId;
+        saveMixState();
+        loadedFolder = null;
 
         // Stop any current playback and reset state before loading
         players.forEach((player) => {
@@ -335,6 +370,7 @@
 
         const response = await fetch(url);
         const data = await response.json();
+        if (currentLoad !== loadId) return;
 
         if (!response.ok) {
           setStatus(data.error || "Failed to load stems");
@@ -343,6 +379,8 @@
         }
 
         const stems = data;
+        const settings = readMixState(folder);
+        loadedFolder = folder;
 
         if (stems.length === 0) {
           stemsContainer.textContent = folder
@@ -392,13 +430,23 @@
           volume.step = "0.01";
           volume.value = "1";
 
+          const saved = settings[stem.name];
+          if (saved && typeof saved === "object") {
+            if (typeof saved.volume === "number" && Number.isFinite(saved.volume) &&
+                saved.volume >= 0 && saved.volume <= 1) {
+              volume.value = String(saved.volume);
+            }
+            if (saved.mute === true) mute.classList.add("active");
+            if (saved.solo === true) solo.classList.add("active");
+          }
+
           volume.addEventListener("input", applyMixState);
 
           row.append(name, mute, solo, volume);
           wrapper.append(row);
           stemsContainer.append(wrapper);
 
-          players.push({ audio, mute, solo, volume });
+          players.push({ name: stem.name, audio, mute, solo, volume });
           audio.addEventListener("ended", onAudioEnded);
           audio.addEventListener("loadedmetadata", updateSummary);
         });
@@ -412,6 +460,8 @@
       folderSelect.addEventListener("change", () => {
         loadStems().catch(() => setStatus("Failed to load stems"));
       });
+
+      setInterval(saveMixState, 2000);
 
       seekEl.addEventListener("input", () => {
         seekTo(Number(seekEl.value));

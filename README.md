@@ -9,6 +9,7 @@ A browser-based web app for uploading, managing, and playing back audio stem fil
 - **Per-stem mixing** – Adjust the volume, mute, or solo any individual stem.
 - **Solo mode** – When any stem is soloed, all other stems are automatically muted.
 - **Persistent storage** – Uploaded stems are saved on disk and reloaded automatically on the next visit.
+- **Saved mixes** – Volume, mute, and solo settings are saved in browser storage per project folder every two seconds and restored when the folder is opened again.
 
 ## Architecture
 
