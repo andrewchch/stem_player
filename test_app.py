@@ -114,6 +114,27 @@ class StemAppTestCase(unittest.TestCase):
         response = self.client.get('/api/stems?folder=nope')
         self.assertEqual(response.status_code, 404)
 
+    def test_list_stems_for_folder_with_special_characters(self) -> None:
+        folder = stem_app.STEMS_DIR / 'My Project'
+        folder.mkdir()
+        (folder / 'mix #1.wav').write_bytes(b'audio')
+
+        response = self.client.get('/api/stems', query_string={'folder': 'My Project'})
+        self.assertEqual(response.status_code, 200)
+        stems = response.get_json()
+        self.assertEqual(stems[0]['name'], 'mix #1.wav')
+        self.assertEqual(stems[0]['url'], '/stems/My%20Project/mix%20%231.wav')
+        audio = self.client.get(stems[0]['url'])
+        self.assertEqual(audio.status_code, 200)
+        self.assertEqual(audio.data, b'audio')
+        audio.close()
+
+    def test_folder_symlink_outside_storage_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as outside:
+            (stem_app.STEMS_DIR / 'Outside Project').symlink_to(outside, target_is_directory=True)
+            response = self.client.get('/api/stems', query_string={'folder': 'Outside Project'})
+        self.assertEqual(response.status_code, 404)
+
     def test_admin_page_renders(self):
         response = self.client.get('/admin')
         self.assertEqual(response.status_code, 200)

@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 from flask import Flask, jsonify, render_template, request, send_from_directory
 from werkzeug.utils import secure_filename
@@ -25,6 +26,16 @@ def _ensure_stems_dir() -> None:
 def _resolve_folder(folder: str) -> Path | None:
     """Return the resolved path for *folder* under STEMS_DIR, or None if invalid."""
     safe = secure_filename(folder)
+    for entry in STEMS_DIR.iterdir():
+        if entry.name == folder:
+            exact = entry.resolve()
+            try:
+                exact.relative_to(STEMS_DIR.resolve())
+            except ValueError:
+                return None
+            if exact.is_dir():
+                return exact
+            break
     if not safe:
         return None
     resolved = (STEMS_DIR / safe).resolve()
@@ -78,7 +89,7 @@ def list_stems():
         if folder_path is None or not folder_path.is_dir():
             return jsonify({"error": "Folder not found"}), 404
         search_dir = folder_path
-        url_prefix = f"/stems/{folder_path.name}/"
+        url_prefix = f"/stems/{quote(folder_path.name, safe='')}/"
     else:
         search_dir = STEMS_DIR
         url_prefix = "/stems/"
@@ -89,7 +100,7 @@ def list_stems():
             stat = file_path.stat()
             stems.append({
                 "name": file_path.name,
-                "url": f"{url_prefix}{file_path.name}",
+                "url": f"{url_prefix}{quote(file_path.name, safe='')}",
                 "size": stat.st_size,
                 "added": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
             })

@@ -47,6 +47,10 @@ python app.py
 
 Then open `http://localhost:5000` in your browser.
 
+To open a specific project, add its folder name as a query parameter, for example
+`http://localhost:5000/?project=my-project`. If the folder does not exist, the
+player opens with its default selection.
+
 ## Test
 
 ```bash
