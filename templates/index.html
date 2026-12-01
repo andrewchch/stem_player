@@ -485,6 +485,10 @@
       (async () => {
         updateControls();
         await loadFolders();
+        const project = new URLSearchParams(window.location.search).get("project");
+        if (project && Array.from(folderSelect.options).some((option) => option.value === project)) {
+          folderSelect.value = project;
+        }
         await loadStems();
       })().catch(() => setStatus("Failed to load"));
     </script>
