@@ -27,9 +27,13 @@ def _resolve_folder(folder: str) -> Path | None:
     """Return the resolved path for *folder* under STEMS_DIR, or None if invalid."""
     safe = secure_filename(folder)
     if folder not in ("", ".", "..") and "/" not in folder and "\0" not in folder:
-        exact = STEMS_DIR / folder
+        exact = (STEMS_DIR / folder).resolve()
+        try:
+            exact.relative_to(STEMS_DIR.resolve())
+        except ValueError:
+            return None
         if exact.is_dir():
-            safe = folder
+            return exact
     if not safe:
         return None
     resolved = (STEMS_DIR / safe).resolve()
